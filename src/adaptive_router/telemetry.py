@@ -165,6 +165,7 @@ class TelemetryStore:
         }
 
     def recent(self, limit: int = 50) -> list[dict]:
+        limit = max(1, min(int(limit), 1000))
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM request_log ORDER BY id DESC LIMIT ?", (limit,)

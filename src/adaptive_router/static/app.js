@@ -10,10 +10,11 @@ const escapeHTML = (value) =>
     .replaceAll("'", "&#039;");
 
 async function api(path, options = {}) {
-  const response = await fetch(path, {
-    headers: { "content-type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
+  const { headers: extraHeaders = {}, ...rest } = options;
+  const headers = { "content-type": "application/json", ...extraHeaders };
+  const apiKey = $("#api-key")?.value.trim();
+  if (apiKey) headers["x-api-key"] = apiKey;
+  const response = await fetch(path, { headers, ...rest });
   const text = await response.text();
   let data = null;
   try {
@@ -206,6 +207,12 @@ async function routeRequest(event) {
 }
 
 async function init() {
+  $("#api-key").value = sessionStorage.getItem("router-api-key") || "";
+  $("#api-key").addEventListener("input", (event) => {
+    const value = event.currentTarget.value.trim();
+    if (value) sessionStorage.setItem("router-api-key", value);
+    else sessionStorage.removeItem("router-api-key");
+  });
   await checkHealth();
   await Promise.all([loadModels(), loadMetrics(), loadCanary(), loadRecent()]);
   $("#route-form").addEventListener("submit", routeRequest);

@@ -43,7 +43,7 @@ class Router:
         self.telemetry = telemetry
         self.strategy = strategy
         self.canary = canary
-        self.rng = rng or random.Random()
+        self.rng = rng or random.SystemRandom()
 
     def eligible(
         self, requirements: TaskRequirements, prompt_tokens: int

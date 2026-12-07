@@ -66,6 +66,29 @@ a { color: inherit; }
   font-size: 9px;
 }
 
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.api-key-field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.api-key-field input {
+  width: 150px;
+  padding: 5px 7px;
+  font-size: 9px;
+}
+
 .status {
   display: inline-flex;
   align-items: center;
@@ -333,6 +356,9 @@ input:focus, textarea:focus, select:focus {
 
 @media (max-width: 560px) {
   .topbar { padding: 12px 16px; }
+  .topbar-tools { gap: 8px; }
+  .api-key-field span { display: none; }
+  .api-key-field input { width: 108px; }
   .shell { width: min(calc(100% - 32px), 1280px); padding-top: 36px; }
   .hero h1 { font-size: clamp(2.6rem, 13vw, 4rem); }
   .panel { padding: 16px; }

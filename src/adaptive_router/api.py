@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import os
+import secrets
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
@@ -42,6 +43,7 @@ def create_app(
     service: ServingService | None = None,
     telemetry: TelemetryStore | None = None,
     canary: CanaryAnalyzer | None = None,
+    api_key: str | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -62,7 +64,39 @@ def create_app(
         description="Adaptive multi-model serving and cost optimization.",
         lifespan=lifespan,
     )
+    app.state.api_key = api_key if api_key is not None else os.getenv("ROUTER_API_KEY")
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.middleware("http")
+    async def security_middleware(request: Request, call_next):
+        path = request.url.path
+        configured_key = request.app.state.api_key
+        if path.startswith("/v1/") and configured_key:
+            provided = request.headers.get("x-api-key")
+            if not provided or not secrets.compare_digest(provided, configured_key):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "missing or invalid X-API-Key"},
+                    headers={"WWW-Authenticate": "ApiKey"},
+                )
+
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        if path in {"/", "/dashboard"} or path.startswith("/static/"):
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                (
+                    "default-src 'self'; script-src 'self'; style-src 'self'; "
+                    "img-src 'self' data:; connect-src 'self'; font-src 'self'; "
+                    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+                ),
+            )
+        return response
 
     @app.get("/", include_in_schema=False)
     @app.get("/dashboard", include_in_schema=False)
@@ -70,8 +104,12 @@ def create_app(
         return FileResponse(STATIC_DIR / "index.html")
 
     @app.get("/healthz")
-    async def healthz() -> dict:
-        return {"status": "ok", "version": __version__}
+    async def healthz(request: Request) -> dict:
+        return {
+            "status": "ok",
+            "version": __version__,
+            "auth_enabled": bool(request.app.state.api_key),
+        }
 
     @app.get("/v1/models")
     async def models(request: Request) -> list[dict]:
@@ -93,19 +131,31 @@ def create_app(
             ) from exc
 
     @app.get("/v1/metrics")
-    async def metrics(request: Request) -> dict:
+    async def metrics(
+        request: Request,
+        window_seconds: int = Query(default=86_400, ge=60, le=2_592_000),
+    ) -> dict:
         return {
             model: stats.as_dict()
-            for model, stats in request.app.state.telemetry.summary().items()
+            for model, stats in request.app.state.telemetry.summary(
+                window_seconds=window_seconds
+            ).items()
         }
 
     @app.get("/v1/report")
-    async def report(request: Request) -> dict:
+    async def report(
+        request: Request,
+        window_seconds: int = Query(default=86_400, ge=60, le=2_592_000),
+    ) -> dict:
         telemetry: TelemetryStore = request.app.state.telemetry
         return {
             "generated_at": time.time(),
-            "totals": telemetry.totals(),
-            "models": {m: s.as_dict() for m, s in telemetry.summary().items()},
+            "window_seconds": window_seconds,
+            "totals": telemetry.totals(window_seconds=window_seconds),
+            "models": {
+                m: s.as_dict()
+                for m, s in telemetry.summary(window_seconds=window_seconds).items()
+            },
         }
 
     @app.get("/v1/canary")

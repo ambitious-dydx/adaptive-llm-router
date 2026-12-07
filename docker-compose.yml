@@ -2,11 +2,12 @@ services:
   router:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       ROUTER_STRATEGY: ${ROUTER_STRATEGY:-balanced}
       ROUTER_DB_PATH: /app/data/telemetry.db
       ROUTER_MODELS_PATH: /app/config/models.json
+      ROUTER_API_KEY: ${ROUTER_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:

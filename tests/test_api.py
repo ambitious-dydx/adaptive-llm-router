@@ -25,6 +25,9 @@ def test_dashboard_and_static_assets(model_specs, telemetry):
         assert dashboard.status_code == 200
         assert "text/html" in dashboard.headers["content-type"]
         assert "Adaptive LLM Router" in dashboard.text
+        assert "api-key" in dashboard.text
+        assert dashboard.headers["x-content-type-options"] == "nosniff"
+        assert "content-security-policy" in dashboard.headers
         assert client.get("/dashboard").status_code == 200
 
         script = client.get("/static/app.js")
@@ -34,6 +37,39 @@ def test_dashboard_and_static_assets(model_specs, telemetry):
         styles = client.get("/static/styles.css")
         assert styles.status_code == 200
         assert "--accent" in styles.text
+
+
+def test_v1_requires_api_key_when_configured(model_specs, telemetry):
+    router = Router(model_specs, telemetry, Strategy.COST_FIRST)
+    service = ServingService(router, {"mock": MockProvider()}, telemetry)
+    app = create_app(
+        service,
+        telemetry,
+        CanaryAnalyzer(CanaryConfig(), telemetry),
+        api_key="test-secret",
+    )
+    with TestClient(app) as client:
+        assert client.get("/v1/models").status_code == 401
+        assert (
+            client.get("/v1/models", headers={"X-API-Key": "wrong"}).status_code == 401
+        )
+        assert (
+            client.get("/v1/models", headers={"X-API-Key": "test-secret"}).status_code
+            == 200
+        )
+        assert client.get("/healthz").json()["auth_enabled"] is True
+        assert client.get("/dashboard").status_code == 200
+
+
+def test_route_input_is_bounded(model_specs, telemetry):
+    with _client(model_specs, telemetry) as client:
+        too_long = client.post("/v1/route", json={"prompt": "x" * 1_000_001})
+        assert too_long.status_code == 422
+        too_many_tokens = client.post(
+            "/v1/route",
+            json={"prompt": "hello", "task": {"max_output_tokens": 32_769}},
+        )
+        assert too_many_tokens.status_code == 422
 
 
 def test_health_models_and_route(model_specs, telemetry):

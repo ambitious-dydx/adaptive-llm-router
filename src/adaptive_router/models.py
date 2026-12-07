@@ -25,16 +25,16 @@ class ModelSpec(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: str
-    provider: str = "mock"
-    model_id: str
-    input_cost_per_1k: float = Field(default=0.0, ge=0)
-    output_cost_per_1k: float = Field(default=0.0, ge=0)
-    avg_latency_ms: float = Field(gt=0)
-    p95_latency_ms: float = Field(gt=0)
-    quality_score: float = Field(ge=0, le=1)
-    capabilities: list[str] = Field(default_factory=list)
-    max_context: int = Field(default=8192, gt=0)
+    name: str = Field(min_length=1, max_length=128)
+    provider: str = Field(default="mock", min_length=1, max_length=64)
+    model_id: str = Field(min_length=1, max_length=256)
+    input_cost_per_1k: float = Field(default=0.0, ge=0, le=10_000, allow_inf_nan=False)
+    output_cost_per_1k: float = Field(default=0.0, ge=0, le=10_000, allow_inf_nan=False)
+    avg_latency_ms: float = Field(gt=0, le=3_600_000, allow_inf_nan=False)
+    p95_latency_ms: float = Field(gt=0, le=3_600_000, allow_inf_nan=False)
+    quality_score: float = Field(ge=0, le=1, allow_inf_nan=False)
+    capabilities: list[str] = Field(default_factory=list, max_length=32)
+    max_context: int = Field(default=8192, gt=0, le=10_000_000)
     enabled: bool = True
 
     def estimated_cost(self, input_tokens: int, output_tokens: int) -> float:
@@ -49,33 +49,35 @@ class TaskRequirements(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    task: str = "general"
+    task: str = Field(default="general", min_length=1, max_length=64)
     quality: QualityTier = QualityTier.MEDIUM
-    max_cost_usd: float | None = Field(default=None, ge=0)
-    latency_slo_ms: float | None = Field(default=None, gt=0)
-    max_output_tokens: int = Field(default=512, gt=0)
-    required_capabilities: list[str] = Field(default_factory=list)
+    max_cost_usd: float | None = Field(default=None, ge=0, le=1_000_000, allow_inf_nan=False)
+    latency_slo_ms: float | None = Field(
+        default=None, gt=0, le=3_600_000, allow_inf_nan=False
+    )
+    max_output_tokens: int = Field(default=512, gt=0, le=32_768)
+    required_capabilities: list[str] = Field(default_factory=list, max_length=32)
     require_json: bool = False
 
 
 class RouteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    prompt: str = Field(min_length=1)
+    prompt: str = Field(min_length=1, max_length=1_000_000)
     task: TaskRequirements = Field(default_factory=TaskRequirements)
 
 
 class ModelUsage(BaseModel):
-    input_tokens: int = 0
-    output_tokens: int = 0
+    input_tokens: int = Field(default=0, ge=0, le=10_000_000)
+    output_tokens: int = Field(default=0, ge=0, le=10_000_000)
 
 
 class ModelResponse(BaseModel):
-    text: str
-    model: str
-    model_id: str
-    latency_ms: float
-    cost_usd: float
+    text: str = Field(max_length=2_000_000)
+    model: str = Field(max_length=128)
+    model_id: str = Field(max_length=256)
+    latency_ms: float = Field(ge=0, allow_inf_nan=False)
+    cost_usd: float = Field(ge=0, allow_inf_nan=False)
     usage: ModelUsage = Field(default_factory=ModelUsage)
     raw: dict | None = None
 
@@ -93,12 +95,12 @@ class RouteDecision(BaseModel):
 
 
 class AttemptRecord(BaseModel):
-    model: str
+    model: str = Field(max_length=128)
     success: bool
-    latency_ms: float
-    cost_usd: float
-    error: str | None = None
-    error_type: str | None = None
+    latency_ms: float = Field(ge=0, allow_inf_nan=False)
+    cost_usd: float = Field(ge=0, allow_inf_nan=False)
+    error: str | None = Field(default=None, max_length=2000)
+    error_type: str | None = Field(default=None, max_length=64)
 
 
 class RouteResponse(BaseModel):

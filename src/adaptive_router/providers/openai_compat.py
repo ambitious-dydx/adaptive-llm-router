@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import os
 import time
+from urllib.parse import urlparse
 
 import httpx
 
 from ..errors import ModelTimeout, ProviderError, RateLimitError
 from ..models import ModelResponse, ModelSpec, ModelUsage
 from .base import Provider
+
+MAX_PROVIDER_RESPONSE_BYTES = 2_000_000
 
 
 class OpenAICompatibleProvider(Provider):
@@ -22,6 +25,11 @@ class OpenAICompatibleProvider(Provider):
         timeout: float = 30.0,
         client: httpx.AsyncClient | None = None,
     ) -> None:
+        parsed = urlparse(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("OPENAI_BASE_URL must be an absolute http(s) URL")
+        if parsed.username or parsed.password:
+            raise ValueError("OPENAI_BASE_URL must not contain credentials")
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
@@ -30,7 +38,9 @@ class OpenAICompatibleProvider(Provider):
     @property
     def client(self) -> httpx.AsyncClient:
         if self._client is None:
-            self._client = httpx.AsyncClient(timeout=self.timeout)
+            self._client = httpx.AsyncClient(
+                timeout=self.timeout, follow_redirects=False
+            )
         return self._client
 
     async def aclose(self) -> None:
@@ -69,11 +79,14 @@ class OpenAICompatibleProvider(Provider):
         if response.status_code == 429:
             raise RateLimitError(f"{model.name} rate limited")
         if response.status_code >= 400:
-            raise ProviderError(
-                f"{model.name} returned HTTP {response.status_code}: {response.text[:200]}"
-            )
+            raise ProviderError(f"{model.name} returned HTTP {response.status_code}")
+        if len(response.content) > MAX_PROVIDER_RESPONSE_BYTES:
+            raise ProviderError(f"{model.name} response exceeded the size limit")
 
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ProviderError(f"{model.name} returned invalid JSON") from exc
         try:
             text = data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
