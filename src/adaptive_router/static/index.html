@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adaptive LLM Router</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">AR</span>
+      <span>Adaptive LLM Router</span>
+    </a>
+    <div class="status" id="api-status"><span class="dot"></span> checking API</div>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <p class="kicker">Serving control plane</p>
+      <h1>Route every request to the right model.</h1>
+      <p class="hero-copy">Cost, latency, quality, and fallback in one decision. The registry and telemetry below are live from the API.</p>
+    </section>
+
+    <div class="grid">
+      <section class="panel panel-route">
+        <div class="panel-head">
+          <h2>Route a request</h2>
+          <span class="panel-tag">POST /v1/route</span>
+        </div>
+        <form id="route-form">
+          <label class="field">
+            <span>Prompt</span>
+            <textarea id="prompt" rows="4">Explain the difference between a reentrancy guard and a checks-effects-interactions pattern.</textarea>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Quality</span>
+              <select id="quality">
+                <option value="low">low</option>
+                <option value="medium" selected>medium</option>
+                <option value="high">high</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Max cost (USD)</span>
+              <input id="max-cost" type="number" min="0" step="0.0001" placeholder="optional">
+            </label>
+            <label class="field">
+              <span>Latency SLO (ms)</span>
+              <input id="latency" type="number" min="1" step="1" placeholder="optional">
+            </label>
+            <label class="field">
+              <span>Max output tokens</span>
+              <input id="max-output" type="number" min="1" value="128">
+            </label>
+          </div>
+          <div class="field">
+            <span>Required capabilities</span>
+            <div class="checks" id="capabilities"></div>
+          </div>
+          <label class="check">
+            <input id="require-json" type="checkbox">
+            Require valid JSON output
+          </label>
+          <button class="button" type="submit">Route request <span aria-hidden="true">→</span></button>
+        </form>
+
+        <div class="result" id="route-result" hidden>
+          <div class="result-head">
+            <span class="result-model" id="result-model"></span>
+            <span class="result-meta" id="result-meta"></span>
+          </div>
+          <div class="attempts" id="result-attempts"></div>
+          <pre class="response-text" id="result-text"></pre>
+        </div>
+        <div class="error-box" id="route-error" hidden></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Model registry</h2>
+          <span class="panel-tag">GET /v1/models</span>
+        </div>
+        <div class="model-list" id="models"><p class="empty">Loading models…</p></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Telemetry</h2>
+          <button class="text-button" id="refresh-metrics" type="button">refresh</button>
+        </div>
+        <div id="metrics"><p class="empty">No requests recorded yet.</p></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Canary analysis</h2>
+          <span class="panel-tag">GET /v1/canary</span>
+        </div>
+        <div id="canary"><p class="empty">Loading…</p></div>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="panel-head">
+          <h2>Recent attempts</h2>
+          <button class="text-button" id="refresh-recent" type="button">refresh</button>
+        </div>
+        <div class="table-wrap" id="recent"><p class="empty">No attempts recorded yet.</p></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Adaptive LLM Router</span>
+    <span>FastAPI · SQLite · Docker</span>
+    <a href="/docs">OpenAPI docs →</a>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

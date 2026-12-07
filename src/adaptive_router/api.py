@@ -5,8 +5,11 @@ from __future__ import annotations
 import os
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .canary import CanaryAnalyzer
@@ -17,6 +20,8 @@ from .providers import MockProvider, OpenAICompatibleProvider
 from .router import Router
 from .service import ServingService
 from .telemetry import TelemetryStore
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def build_default_service() -> tuple[ServingService, TelemetryStore, CanaryAnalyzer]:
@@ -57,15 +62,12 @@ def create_app(
         description="Adaptive multi-model serving and cost optimization.",
         lifespan=lifespan,
     )
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
-    @app.get("/")
-    async def root() -> dict:
-        return {
-            "service": "adaptive-llm-router",
-            "version": __version__,
-            "docs": "/docs",
-            "health": "/healthz",
-        }
+    @app.get("/", include_in_schema=False)
+    @app.get("/dashboard", include_in_schema=False)
+    async def dashboard() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html")
 
     @app.get("/healthz")
     async def healthz() -> dict:

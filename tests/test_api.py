@@ -19,6 +19,23 @@ def _client(model_specs, telemetry, provider=None):
     return TestClient(create_app(service, telemetry, canary))
 
 
+def test_dashboard_and_static_assets(model_specs, telemetry):
+    with _client(model_specs, telemetry) as client:
+        dashboard = client.get("/")
+        assert dashboard.status_code == 200
+        assert "text/html" in dashboard.headers["content-type"]
+        assert "Adaptive LLM Router" in dashboard.text
+        assert client.get("/dashboard").status_code == 200
+
+        script = client.get("/static/app.js")
+        assert script.status_code == 200
+        assert "routeRequest" in script.text
+
+        styles = client.get("/static/styles.css")
+        assert styles.status_code == 200
+        assert "--accent" in styles.text
+
+
 def test_health_models_and_route(model_specs, telemetry):
     with _client(model_specs, telemetry) as client:
         assert client.get("/healthz").json()["status"] == "ok"

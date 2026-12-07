@@ -17,6 +17,7 @@ reporting.
 - Canary analysis with promote / hold / rollback decisions
 - SQLite request log with per-model and aggregate cost/latency reports
 - FastAPI service, OpenAI-compatible provider, and deterministic mock provider
+- Browser dashboard for routing, model registry, telemetry, canary status, and recent attempts
 - Docker / Docker Compose deployment
 
 ## Architecture
@@ -44,7 +45,12 @@ python3 -m venv .venv
 .venv/bin/uvicorn adaptive_router.api:app --reload --port 8000
 ```
 
-Open `http://127.0.0.1:8000/docs`.
+Open the dashboard at `http://127.0.0.1:8000/` or the API docs at
+`http://127.0.0.1:8000/docs`.
+
+The dashboard lets you submit a routing request with task constraints, inspect the
+attempt timeline, and watch per-model telemetry, canary status, and recent attempts
+update from the live API.
 
 Example:
 
@@ -70,6 +76,7 @@ for real calls.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET` | `/` / `/dashboard` | Browser dashboard |
 | `GET` | `/healthz` | Liveness |
 | `GET` | `/v1/models` | Registry |
 | `POST` | `/v1/route` | Route, call, validate, fall back |
@@ -162,6 +169,7 @@ src/adaptive_router/
   providers/                    mock + OpenAI-compatible providers
   router.py                     eligibility and policy scoring
   service.py                    fallback orchestration
+  static/                       browser dashboard (HTML/CSS/JS)
   telemetry.py                  SQLite request log and summaries
 tests/                          pytest suite
 benchmarks/evaluate.py          routing vs baseline benchmark
