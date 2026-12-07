@@ -9,7 +9,6 @@ from .errors import NoEligibleModel
 from .models import ModelSpec, RouteDecision, Strategy, TaskRequirements
 from .telemetry import ModelStats, TelemetryStore
 
-
 _QUALITY_FLOOR = {"low": 0.0, "medium": 0.55, "high": 0.8}
 
 _WEIGHTS: dict[Strategy, dict[str, float]] = {

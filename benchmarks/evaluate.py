@@ -18,7 +18,6 @@ from adaptive_router.router import Router
 from adaptive_router.service import ServingService
 from adaptive_router.telemetry import TelemetryStore
 
-
 BEHAVIORS = {
     "local-small": MockBehavior(fail_every=7, error="timeout"),
     "hosted-fast": MockBehavior(fail_every=5, error="rate_limit"),

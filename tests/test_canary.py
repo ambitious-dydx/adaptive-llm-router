@@ -6,15 +6,15 @@ from adaptive_router.telemetry import TelemetryStore
 
 
 def _config(**kwargs) -> CanaryConfig:
-    defaults = dict(
-        enabled=True,
-        baseline_model="base",
-        canary_model="candidate",
-        min_samples=5,
-        max_error_rate_delta=0.05,
-        max_p95_latency_delta_percent=25,
-        max_avg_cost_delta_percent=20,
-    )
+    defaults = {
+        "enabled": True,
+        "baseline_model": "base",
+        "canary_model": "candidate",
+        "min_samples": 5,
+        "max_error_rate_delta": 0.05,
+        "max_p95_latency_delta_percent": 25,
+        "max_avg_cost_delta_percent": 20,
+    }
     defaults.update(kwargs)
     return CanaryConfig(**defaults)
 

@@ -6,9 +6,8 @@ import pytest
 
 from adaptive_router.config import CanaryConfig
 from adaptive_router.errors import NoEligibleModel
-from adaptive_router.models import TaskRequirements
+from adaptive_router.models import Strategy, TaskRequirements
 from adaptive_router.router import Router
-from adaptive_router.models import Strategy
 
 
 def test_cost_first_prefers_cheapest(model_specs, telemetry):

@@ -43,8 +43,10 @@ class CanaryAnalyzer:
             return CanaryResult(
                 "hold",
                 [
-                    f"insufficient samples: canary={canary.requests}, "
-                    f"baseline={baseline.requests}, min={self.config.min_samples}"
+                    (
+                        f"insufficient samples: canary={canary.requests}, "
+                        f"baseline={baseline.requests}, min={self.config.min_samples}"
+                    )
                 ],
                 canary.as_dict(),
                 baseline.as_dict(),

@@ -95,7 +95,7 @@ class OpenAICompatibleProvider(Provider):
         )
 
     @classmethod
-    def from_env(cls, prefix: str = "") -> "OpenAICompatibleProvider":
+    def from_env(cls, prefix: str = "") -> OpenAICompatibleProvider:
         p = prefix.rstrip("_") + "_" if prefix else ""
         return cls(
             base_url=os.getenv(f"{p}OPENAI_BASE_URL", "https://api.openai.com/v1"),

@@ -30,7 +30,7 @@ class RouterConfig(BaseModel):
     canary: CanaryConfig = Field(default_factory=CanaryConfig)
 
     @classmethod
-    def from_file(cls, path: str | Path) -> "RouterConfig":
+    def from_file(cls, path: str | Path) -> RouterConfig:
         data = json.loads(Path(path).read_text())
         return cls.model_validate(data)
 
