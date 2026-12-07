@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
+from .bodylimit import BodySizeLimitMiddleware
 from .canary import CanaryAnalyzer
 from .config import CanaryConfig, load_config
 from .errors import AllModelsFailed, NoEligibleModel
@@ -91,6 +92,7 @@ def create_app(
         SlidingWindowLimiter(rate_limit_per_minute) if rate_limit_per_minute > 0 else None
     )
     app.state.max_body_bytes = max_body_bytes
+    app.add_middleware(BodySizeLimitMiddleware, max_body_bytes=max_body_bytes)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.middleware("http")
@@ -108,24 +110,12 @@ def create_app(
                         headers={"Retry-After": str(int(retry_after) + 1)},
                     )
 
-        if request.method in {"POST", "PUT", "PATCH"}:
-            raw_length = request.headers.get("content-length")
-            if raw_length:
-                try:
-                    length = int(raw_length)
-                except ValueError:
-                    return JSONResponse(
-                        status_code=400, content={"detail": "invalid Content-Length"}
-                    )
-                if length > request.app.state.max_body_bytes:
-                    return JSONResponse(
-                        status_code=413, content={"detail": "request body too large"}
-                    )
-
         configured_key = request.app.state.api_key
         if path.startswith("/v1/") and configured_key:
             provided = request.headers.get("x-api-key")
-            if not provided or not secrets.compare_digest(provided, configured_key):
+            if not provided or not secrets.compare_digest(
+                provided.encode("utf-8"), configured_key.encode("utf-8")
+            ):
                 return JSONResponse(
                     status_code=401,
                     content={"detail": "missing or invalid X-API-Key"},
