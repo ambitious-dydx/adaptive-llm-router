@@ -182,11 +182,15 @@ benchmarks/evaluate.py          routing vs baseline benchmark
   The dashboard has a key field, and Docker Compose binds to loopback by default.
 - Request bounds: prompt length, output tokens, capability list size, cost/SLO
   values, and model-registry numeric fields are validated.
+- Abuse guards: `/v1/*` is rate-limited per client (120/min by default), oversized
+  request bodies are rejected, and a server-side per-request cost cap applies even
+  when the caller asks for a higher ceiling.
 - Provider boundaries: `OPENAI_BASE_URL` must be an absolute HTTP(S) URL without
   embedded credentials, redirects are disabled, responses are size-capped, and
   upstream error bodies are not echoed to clients.
-- Telemetry reads are bounded: `/v1/metrics` and `/v1/report` accept a
-  `window_seconds` query (default 24h, max 30d), and recent rows are capped.
+- Telemetry is bounded: `/v1/metrics` and `/v1/report` accept a `window_seconds`
+  query (default 24h, max 30d), recent rows are capped, and the SQLite log retains
+  the newest 100,000 rows by default.
 - Security headers (`nosniff`, `DENY` framing, no-referrer, permissions policy,
   and a strict CSP on the dashboard) are applied by the API.
 - `pip-audit` reports no known dependency vulnerabilities.
