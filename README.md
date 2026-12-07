@@ -50,7 +50,8 @@ Open the dashboard at `http://127.0.0.1:8000/` or the API docs at
 
 The dashboard lets you submit a routing request with task constraints, inspect the
 attempt timeline, and watch per-model telemetry, canary status, and recent attempts
-update from the live API.
+update from the live API. If `ROUTER_API_KEY` is set, enter it in the dashboard's
+API key field.
 
 Example:
 
@@ -174,6 +175,21 @@ src/adaptive_router/
 tests/                          pytest suite
 benchmarks/evaluate.py          routing vs baseline benchmark
 ```
+
+## Security controls
+
+- Optional API key: set `ROUTER_API_KEY` and send `X-API-Key` for `/v1/*`.
+  The dashboard has a key field, and Docker Compose binds to loopback by default.
+- Request bounds: prompt length, output tokens, capability list size, cost/SLO
+  values, and model-registry numeric fields are validated.
+- Provider boundaries: `OPENAI_BASE_URL` must be an absolute HTTP(S) URL without
+  embedded credentials, redirects are disabled, responses are size-capped, and
+  upstream error bodies are not echoed to clients.
+- Telemetry reads are bounded: `/v1/metrics` and `/v1/report` accept a
+  `window_seconds` query (default 24h, max 30d), and recent rows are capped.
+- Security headers (`nosniff`, `DENY` framing, no-referrer, permissions policy,
+  and a strict CSP on the dashboard) are applied by the API.
+- `pip-audit` reports no known dependency vulnerabilities.
 
 ## Limitations
 
