@@ -1,0 +1,66 @@
+{
+  "models": [
+    {
+      "name": "local-small",
+      "provider": "mock",
+      "model_id": "local/small",
+      "input_cost_per_1k": 0.0,
+      "output_cost_per_1k": 0.0,
+      "avg_latency_ms": 180,
+      "p95_latency_ms": 320,
+      "quality_score": 0.55,
+      "capabilities": ["general", "classification"],
+      "max_context": 8192,
+      "enabled": true
+    },
+    {
+      "name": "hosted-fast",
+      "provider": "mock",
+      "model_id": "hosted/fast",
+      "input_cost_per_1k": 0.0005,
+      "output_cost_per_1k": 0.0015,
+      "avg_latency_ms": 320,
+      "p95_latency_ms": 600,
+      "quality_score": 0.75,
+      "capabilities": ["general", "json", "reasoning"],
+      "max_context": 32768,
+      "enabled": true
+    },
+    {
+      "name": "hosted-strong",
+      "provider": "mock",
+      "model_id": "hosted/strong",
+      "input_cost_per_1k": 0.003,
+      "output_cost_per_1k": 0.012,
+      "avg_latency_ms": 900,
+      "p95_latency_ms": 1600,
+      "quality_score": 0.92,
+      "capabilities": ["general", "json", "reasoning", "long_context"],
+      "max_context": 128000,
+      "enabled": true
+    },
+    {
+      "name": "canary-fast",
+      "provider": "mock",
+      "model_id": "canary/fast",
+      "input_cost_per_1k": 0.0008,
+      "output_cost_per_1k": 0.0024,
+      "avg_latency_ms": 420,
+      "p95_latency_ms": 780,
+      "quality_score": 0.8,
+      "capabilities": ["general", "json", "reasoning"],
+      "max_context": 65536,
+      "enabled": true
+    }
+  ],
+  "canary": {
+    "enabled": false,
+    "baseline_model": "hosted-fast",
+    "canary_model": "canary-fast",
+    "traffic_percent": 10,
+    "min_samples": 20,
+    "max_error_rate_delta": 0.05,
+    "max_p95_latency_delta_percent": 25,
+    "max_avg_cost_delta_percent": 20
+  }
+}
