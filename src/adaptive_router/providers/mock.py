@@ -55,15 +55,14 @@ class MockProvider(Provider):
         should_fail = behavior.error and (
             behavior.fail_every == 0 or count % behavior.fail_every == 0
         )
-        if should_fail:
+        if behavior.error == "invalid_json":
+            text = "this is not json"
+        elif should_fail:
             if behavior.error == "timeout":
                 raise ModelTimeout(f"{model.name} timed out")
             if behavior.error == "rate_limit":
                 raise RateLimitError(f"{model.name} rate limited")
             raise ProviderError(f"{model.name} failed: {behavior.error}")
-
-        if behavior.error == "invalid_json":
-            text = "this is not json"
         elif behavior.text is not None:
             text = behavior.text
         elif require_json:

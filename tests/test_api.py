@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from adaptive_router.api import create_app
+from adaptive_router.canary import CanaryAnalyzer
+from adaptive_router.config import CanaryConfig
+from adaptive_router.models import Strategy
+from adaptive_router.providers import MockBehavior, MockProvider
+from adaptive_router.router import Router
+from adaptive_router.service import ServingService
+
+
+def _client(model_specs, telemetry, provider=None):
+    provider = provider or MockProvider()
+    router = Router(model_specs, telemetry, Strategy.COST_FIRST)
+    service = ServingService(router, {"mock": provider}, telemetry)
+    canary = CanaryAnalyzer(CanaryConfig(), telemetry)
+    return TestClient(create_app(service, telemetry, canary))
+
+
+def test_health_models_and_route(model_specs, telemetry):
+    with _client(model_specs, telemetry) as client:
+        assert client.get("/healthz").json()["status"] == "ok"
+        assert len(client.get("/v1/models").json()) == 3
+        response = client.post("/v1/route", json={"prompt": "hello"})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["model"] == "cheap"
+        assert body["attempts"][0]["success"] is True
+
+        metrics = client.get("/v1/metrics").json()
+        assert metrics["cheap"]["requests"] == 1
+        report = client.get("/v1/report").json()
+        assert report["totals"]["requests"] == 1
+        assert client.get("/v1/canary").json()["status"] == "disabled"
+
+
+def test_no_eligible_model_returns_422(model_specs, telemetry):
+    with _client(model_specs, telemetry) as client:
+        response = client.post(
+            "/v1/route",
+            json={"prompt": "hello", "task": {"max_cost_usd": 0}},
+        )
+        assert response.status_code == 422
+
+
+def test_all_failed_returns_502(model_specs, telemetry):
+    provider = MockProvider(
+        {
+            "cheap": MockBehavior(error="timeout"),
+            "fast": MockBehavior(error="timeout"),
+            "strong": MockBehavior(error="timeout"),
+        }
+    )
+    with _client(model_specs, telemetry, provider) as client:
+        response = client.post("/v1/route", json={"prompt": "hello"})
+        assert response.status_code == 502
+        detail = response.json()["detail"]
+        assert len(detail["attempts"]) == 3

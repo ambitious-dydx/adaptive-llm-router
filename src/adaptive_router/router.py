@@ -15,7 +15,7 @@ _QUALITY_FLOOR = {"low": 0.0, "medium": 0.55, "high": 0.8}
 _WEIGHTS: dict[Strategy, dict[str, float]] = {
     Strategy.COST_FIRST: {"quality": 0.20, "cost": 0.65, "latency": 0.10, "reliability": 0.05},
     Strategy.LATENCY_FIRST: {"quality": 0.20, "cost": 0.10, "latency": 0.65, "reliability": 0.05},
-    Strategy.QUALITY_FIRST: {"quality": 0.65, "cost": 0.15, "latency": 0.15, "reliability": 0.05},
+    Strategy.QUALITY_FIRST: {"quality": 0.80, "cost": 0.07, "latency": 0.08, "reliability": 0.05},
     Strategy.BALANCED: {"quality": 0.35, "cost": 0.30, "latency": 0.25, "reliability": 0.10},
 }
 
