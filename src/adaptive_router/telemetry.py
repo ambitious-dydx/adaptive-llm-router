@@ -47,13 +47,23 @@ def _percentile(values: list[float], percentile: float) -> float:
 class TelemetryStore:
     """Stores one row per model attempt and computes simple summaries."""
 
-    def __init__(self, path: str = ":memory:") -> None:
+    def __init__(
+        self,
+        path: str = ":memory:",
+        max_rows: int = 100_000,
+        prune_batch: int = 100,
+    ) -> None:
         if path != ":memory:":
             Path(path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        self._max_rows = max(1, int(max_rows))
+        self._prune_batch = max(0, int(prune_batch))
         self._conn = sqlite3.connect(path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._init()
+        self._row_count = int(
+            self._conn.execute("SELECT COUNT(*) FROM request_log").fetchone()[0]
+        )
 
     def _init(self) -> None:
         with self._lock, self._conn:
@@ -109,6 +119,19 @@ class TelemetryStore:
                     int(canary),
                 ),
             )
+            self._row_count += 1
+            if self._row_count > self._max_rows + self._prune_batch:
+                excess = self._row_count - self._max_rows
+                self._conn.execute(
+                    """
+                    DELETE FROM request_log
+                    WHERE id IN (
+                        SELECT id FROM request_log ORDER BY id ASC LIMIT ?
+                    )
+                    """,
+                    (excess,),
+                )
+                self._row_count = self._max_rows
             return int(cursor.lastrowid)
 
     def _rows(self, window_seconds: float | None = None) -> list[sqlite3.Row]:

@@ -37,6 +37,7 @@ class Router:
         strategy: Strategy = Strategy.BALANCED,
         canary: CanaryConfig | None = None,
         rng: random.Random | None = None,
+        max_cost_per_request: float | None = None,
     ) -> None:
         self.models = [m for m in models if m.enabled]
         self.by_name = {m.name: m for m in self.models}
@@ -44,6 +45,7 @@ class Router:
         self.strategy = strategy
         self.canary = canary
         self.rng = rng or random.SystemRandom()
+        self.max_cost_per_request = max_cost_per_request
 
     def eligible(
         self, requirements: TaskRequirements, prompt_tokens: int
@@ -60,7 +62,10 @@ class Router:
             if not required.issubset(set(model.capabilities)):
                 continue
             estimated = model.estimated_cost(prompt_tokens, requirements.max_output_tokens)
-            if requirements.max_cost_usd is not None and estimated > requirements.max_cost_usd:
+            caller_cap = requirements.max_cost_usd
+            if caller_cap is not None and estimated > caller_cap:
+                continue
+            if self.max_cost_per_request is not None and estimated > self.max_cost_per_request:
                 continue
             if (
                 requirements.latency_slo_ms is not None

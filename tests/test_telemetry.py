@@ -39,3 +39,14 @@ def test_window_filter():
         assert "new" in summary
     finally:
         store.close()
+
+
+def test_row_retention_caps_database_growth():
+    store = TelemetryStore(":memory:", max_rows=3, prune_batch=0)
+    try:
+        for i in range(5):
+            store.record(f"m{i}", True, 100, 0.01)
+        assert len(store.recent(limit=10)) == 3
+        assert store.totals()["requests"] == 3
+    finally:
+        store.close()

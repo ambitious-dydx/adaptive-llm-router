@@ -61,6 +61,20 @@ def test_no_eligible_model(model_specs, telemetry):
         router.select(TaskRequirements(max_cost_usd=0), prompt_tokens=100)
 
 
+def test_server_side_cost_cap_cannot_be_overridden_by_caller(model_specs, telemetry):
+    router = Router(
+        model_specs,
+        telemetry,
+        Strategy.QUALITY_FIRST,
+        max_cost_per_request=0.0005,
+    )
+    decision = router.select(
+        TaskRequirements(max_cost_usd=1_000, max_output_tokens=100),
+        prompt_tokens=10,
+    )
+    assert decision.model.name == "cheap"
+
+
 def test_live_error_rate_penalizes_balanced(model_specs, telemetry):
     for _ in range(10):
         telemetry.record("cheap", False, 200, 0.001, error="boom", error_type="provider_error")

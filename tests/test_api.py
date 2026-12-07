@@ -72,6 +72,37 @@ def test_route_input_is_bounded(model_specs, telemetry):
         assert too_many_tokens.status_code == 422
 
 
+def test_rate_limit_returns_429(model_specs, telemetry):
+    router = Router(model_specs, telemetry, Strategy.COST_FIRST)
+    service = ServingService(router, {"mock": MockProvider()}, telemetry)
+    app = create_app(
+        service,
+        telemetry,
+        CanaryAnalyzer(CanaryConfig(), telemetry),
+        rate_limit_per_minute=2,
+    )
+    with TestClient(app) as client:
+        assert client.get("/v1/models").status_code == 200
+        assert client.get("/v1/models").status_code == 200
+        limited = client.get("/v1/models")
+        assert limited.status_code == 429
+        assert "retry-after" in limited.headers
+
+
+def test_body_limit_returns_413(model_specs, telemetry):
+    router = Router(model_specs, telemetry, Strategy.COST_FIRST)
+    service = ServingService(router, {"mock": MockProvider()}, telemetry)
+    app = create_app(
+        service,
+        telemetry,
+        CanaryAnalyzer(CanaryConfig(), telemetry),
+        max_body_bytes=10,
+    )
+    with TestClient(app) as client:
+        response = client.post("/v1/route", json={"prompt": "hello"})
+        assert response.status_code == 413
+
+
 def test_health_models_and_route(model_specs, telemetry):
     with _client(model_specs, telemetry) as client:
         assert client.get("/healthz").json()["status"] == "ok"

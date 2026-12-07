@@ -18,6 +18,7 @@ from .config import CanaryConfig, load_config
 from .errors import AllModelsFailed, NoEligibleModel
 from .models import RouteRequest, RouteResponse, Strategy
 from .providers import MockProvider, OpenAICompatibleProvider
+from .ratelimit import SlidingWindowLimiter
 from .router import Router
 from .service import ServingService
 from .telemetry import TelemetryStore
@@ -27,13 +28,22 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 def build_default_service() -> tuple[ServingService, TelemetryStore, CanaryAnalyzer]:
     config = load_config(os.getenv("ROUTER_MODELS_PATH", "config/models.json"))
-    telemetry = TelemetryStore(os.getenv("ROUTER_DB_PATH", "data/telemetry.db"))
+    telemetry = TelemetryStore(
+        os.getenv("ROUTER_DB_PATH", "data/telemetry.db"),
+        max_rows=int(os.getenv("ROUTER_MAX_TELEMETRY_ROWS", "100000")),
+    )
     strategy = Strategy(os.getenv("ROUTER_STRATEGY", Strategy.BALANCED.value))
     providers = {"mock": MockProvider()}
     if os.getenv("OPENAI_API_KEY"):
         providers["openai_compatible"] = OpenAICompatibleProvider.from_env()
 
-    router = Router(config.models, telemetry, strategy, config.canary)
+    router = Router(
+        config.models,
+        telemetry,
+        strategy,
+        config.canary,
+        max_cost_per_request=float(os.getenv("ROUTER_MAX_COST_PER_REQUEST", "1.0")),
+    )
     service = ServingService(router, providers, telemetry)
     canary = CanaryAnalyzer(config.canary, telemetry)
     return service, telemetry, canary
@@ -44,6 +54,8 @@ def create_app(
     telemetry: TelemetryStore | None = None,
     canary: CanaryAnalyzer | None = None,
     api_key: str | None = None,
+    rate_limit_per_minute: int | None = None,
+    max_body_bytes: int | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -65,11 +77,51 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.api_key = api_key if api_key is not None else os.getenv("ROUTER_API_KEY")
+    rate_limit_per_minute = (
+        int(os.getenv("ROUTER_RATE_LIMIT_PER_MINUTE", "120"))
+        if rate_limit_per_minute is None
+        else rate_limit_per_minute
+    )
+    max_body_bytes = (
+        int(os.getenv("ROUTER_MAX_BODY_BYTES", "5000000"))
+        if max_body_bytes is None
+        else max_body_bytes
+    )
+    app.state.rate_limiter = (
+        SlidingWindowLimiter(rate_limit_per_minute) if rate_limit_per_minute > 0 else None
+    )
+    app.state.max_body_bytes = max_body_bytes
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.middleware("http")
     async def security_middleware(request: Request, call_next):
         path = request.url.path
+        if path.startswith("/v1/"):
+            limiter: SlidingWindowLimiter | None = request.app.state.rate_limiter
+            if limiter is not None:
+                key = request.client.host if request.client else "unknown"
+                allowed, retry_after = limiter.allow(key)
+                if not allowed:
+                    return JSONResponse(
+                        status_code=429,
+                        content={"detail": "rate limit exceeded"},
+                        headers={"Retry-After": str(int(retry_after) + 1)},
+                    )
+
+        if request.method in {"POST", "PUT", "PATCH"}:
+            raw_length = request.headers.get("content-length")
+            if raw_length:
+                try:
+                    length = int(raw_length)
+                except ValueError:
+                    return JSONResponse(
+                        status_code=400, content={"detail": "invalid Content-Length"}
+                    )
+                if length > request.app.state.max_body_bytes:
+                    return JSONResponse(
+                        status_code=413, content={"detail": "request body too large"}
+                    )
+
         configured_key = request.app.state.api_key
         if path.startswith("/v1/") and configured_key:
             provided = request.headers.get("x-api-key")
