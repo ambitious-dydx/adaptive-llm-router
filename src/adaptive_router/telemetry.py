@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import time
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,8 @@ class TelemetryStore:
     """Stores one row per model attempt and computes simple summaries."""
 
     def __init__(self, path: str = ":memory:") -> None:
+        if path != ":memory:":
+            Path(path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
