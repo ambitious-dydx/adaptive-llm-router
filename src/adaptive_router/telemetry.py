@@ -151,13 +151,17 @@ class TelemetryStore:
         rows = self._rows(window_seconds)
         requests = len(rows)
         successes = sum(1 for r in rows if r["success"])
+        latencies = [float(r["latency_ms"]) for r in rows]
+        costs = [float(r["cost_usd"]) for r in rows]
         return {
             "requests": requests,
             "successes": successes,
             "failures": requests - successes,
             "success_rate": successes / requests if requests else 0.0,
-            "total_cost_usd": sum(float(r["cost_usd"]) for r in rows),
-            "avg_latency_ms": _mean([float(r["latency_ms"]) for r in rows]),
+            "total_cost_usd": sum(costs),
+            "avg_cost_usd": _mean(costs),
+            "avg_latency_ms": _mean(latencies),
+            "p95_latency_ms": _percentile(latencies, 0.95),
         }
 
     def recent(self, limit: int = 50) -> list[dict]:
