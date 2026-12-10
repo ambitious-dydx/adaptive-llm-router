@@ -153,7 +153,7 @@ The service listens on `http://127.0.0.1:8000` and persists telemetry in the
 .venv/bin/pytest -q
 ```
 
-Current suite: 26 tests covering routing policies, eligibility constraints,
+Current suite: 36 tests covering routing policies, eligibility constraints,
 fallback paths, telemetry, canary decisions, and API behavior.
 
 ## Project layout
